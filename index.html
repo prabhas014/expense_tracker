@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Expense Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              900: '#4c1d95',
+            }
+          },
+          animation: {
+            'highlight': 'highlight 1.5s ease-out',
+            'pulse-soft': 'pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          },
+          keyframes: {
+            highlight: {
+              '0%, 100%': { backgroundColor: 'transparent' },
+              '50%': { backgroundColor: '#ede9fe' },
+            },
+            'pulse-soft': {
+              '0%, 100%': { opacity: 1 },
+              '50%': { opacity: .7 },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+    .ai-gradient-text {
+      background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .ai-gradient-border {
+      position: relative;
+    }
+    .ai-gradient-border::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 2px;
+      background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen pb-12">
+  
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-pink-500 flex items-center justify-center text-white font-bold shadow-md">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+          </svg>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight text-slate-900">Smart Expense</h1>
+      </div>
+      <div class="text-right">
+        <p class="text-sm text-slate-500 font-medium uppercase tracking-wider">Total Balance</p>
+        <p class="text-2xl font-bold text-slate-900" id="total-balance">$0.00</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 mt-8 grid grid-cols-1 md:grid-cols-12 gap-8">
+    
+    <!-- Left Column: Forms -->
+    <div class="md:col-span-5 space-y-6">
+      
+
+      <!-- Budget Overview Card -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden p-5">
+        <div class="flex justify-between items-center mb-2">
+          <h2 class="font-bold text-lg text-slate-800">Monthly Budget</h2>
+          <button id="edit-limit-btn" class="text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-2 py-1 rounded-md transition-colors border border-brand-100">Edit Limit</button>
+        </div>
+        <div class="flex items-end justify-between mb-2 mt-4">
+          <div>
+            <p class="text-sm text-slate-500 font-medium">Spent</p>
+            <p class="text-2xl font-bold text-slate-900" id="budget-spent">$0.00</p>
+          </div>
+          <div class="text-right">
+            <p class="text-sm text-slate-500 font-medium">Limit</p>
+            <p class="text-lg font-bold text-slate-700" id="budget-limit-display">Not Set</p>
+          </div>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+          <div id="budget-progress" class="bg-brand-500 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <p id="budget-warning" class="text-xs text-red-500 font-medium mt-2 hidden">⚠️ You have exceeded your limit!</p>
+      </div>
+
+      <!-- AI Smart Add Component -->
+      <div class="glass-card rounded-2xl shadow-xl overflow-hidden ai-gradient-border relative bg-white">
+        <div class="p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-brand-600" viewBox="0 0 20 20" fill="currentColor">
+              <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" />
+            </svg>
+            <h2 class="font-bold text-lg ai-gradient-text tracking-tight">✨ AI Smart Add</h2>
+          </div>
+          <p class="text-sm text-slate-500 mb-4">Just type what you bought. We'll parse it instantly.</p>
+          
+          <div class="relative flex items-center">
+            <input 
+              type="text" 
+              id="ai-input" 
+              placeholder="Type or upload a receipt..." 
+              class="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-4 py-3 pl-10 pr-12 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all placeholder:text-slate-400"
+            >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 absolute left-3 top-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+            </svg>
+            <input type="file" id="ai-image-upload" accept="image/*,application/pdf" class="hidden">
+            <button id="ai-upload-btn" class="absolute right-2 top-2 p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors" title="Upload Receipt">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </button>
+          </div>
+          <!-- Preview area for uploaded image -->
+          <div id="ai-image-preview-container" class="hidden mt-3 relative inline-block">
+            <img id="ai-image-preview" src="" alt="Receipt preview" class="h-16 w-16 object-cover rounded-lg border border-slate-200 shadow-sm">
+            <button id="ai-image-remove-btn" class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow hover:bg-red-600 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <button id="ai-submit-btn" class="mt-3 w-full bg-gradient-to-r from-brand-600 to-pink-500 hover:from-brand-700 hover:to-pink-600 text-white font-medium py-2.5 rounded-xl shadow-md transition-all active:scale-[0.98] flex justify-center items-center gap-2">
+            <span>Parse & Fill Form</span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 hidden" id="ai-loading" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Manual Entry Form -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 bg-slate-50/50">
+          <h2 class="font-bold text-lg text-slate-800">Manual Entry</h2>
+        </div>
+        <form id="expense-form" class="p-5 space-y-4">
+          <input type="hidden" id="expense-id">
+          
+          <div>
+            <label for="title" class="block text-sm font-medium text-slate-700 mb-1">Title</label>
+            <input type="text" id="title" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-colors" placeholder="Grocery run">
+          </div>
+          
+          <div>
+            <label for="amount" class="block text-sm font-medium text-slate-700 mb-1">Amount ($)</label>
+            <input type="number" id="amount" required min="0.01" step="0.01" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-colors" placeholder="0.00">
+          </div>
+          
+          <div>
+            <label for="category" class="block text-sm font-medium text-slate-700 mb-1">Category</label>
+            <select id="category" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-colors">
+              <option value="" disabled selected>Select a category</option>
+              <option value="Food">Food</option>
+              <option value="Entertainment">Entertainment</option>
+              <option value="Utilities">Utilities</option>
+              <option value="Gaming/Tech">Gaming/Tech</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          
+          <div class="pt-2">
+            <button type="submit" id="form-submit-btn" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-2.5 rounded-lg shadow-sm transition-all active:scale-[0.98]">
+              Add Expense
+            </button>
+            <button type="button" id="form-cancel-btn" class="w-full mt-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-medium py-2.5 rounded-lg shadow-sm transition-all hidden">
+              Cancel Update
+            </button>
+          </div>
+        </form>
+      </div>
+
+    </div>
+
+    <!-- Right Column: Transactions List -->
+    <div class="md:col-span-7">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 h-full flex flex-col">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center">
+          <h2 class="font-bold text-lg text-slate-800">Recent Transactions</h2>
+          <span class="bg-brand-50 text-brand-700 text-xs font-bold px-2 py-1 rounded-full" id="transaction-count">0 items</span>
+        </div>
+        
+        <div class="flex-1 p-5 overflow-y-auto max-h-[600px]" id="transactions-container">
+          <!-- Loading State -->
+          <div id="loading-state" class="flex flex-col items-center justify-center h-48 text-slate-400">
+            <svg class="animate-spin h-8 w-8 mb-4 text-brand-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <p>Loading transactions...</p>
+          </div>
+
+          <!-- Empty State -->
+          <div id="empty-state" class="hidden flex-col items-center justify-center h-48 text-center px-4">
+            <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+            </div>
+            <h3 class="text-slate-900 font-medium mb-1">No transactions yet</h3>
+            <p class="text-slate-500 text-sm max-w-[250px]">Add your first expense manually or try the AI Smart Add feature.</p>
+          </div>
+
+          <!-- List -->
+          <div id="transactions-list" class="space-y-3 hidden">
+            <!-- Items will be injected here -->
+          </div>
+        </div>
+      </div>
+    </div>
+    
+  </main>
+
+  <script type="module">
+    // Import Gen AI SDK locally
+    import { GoogleGenAI } from '@google/genai';
+    
+    // --- LOCAL STORAGE DATA PERSISTENCE ---
+    const STORAGE_KEY = 'smart_expense_db';
+    let dataStore = [];
+    let stateListeners = [];
+    
+    function loadData() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      dataStore = stored ? JSON.parse(stored) : [];
+    }
+    
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(dataStore));
+      triggerListeners();
+    }
+
+    function triggerListeners() {
+      const sorted = [...dataStore].sort((a, b) => b.createdAt - a.createdAt);
+      stateListeners.forEach(fn => fn(sorted));
+    }
+
+    loadData();
+
+    // --- DOM Elements ---
+    const totalBalanceEl = document.getElementById('total-balance');
+    const transactionCountEl = document.getElementById('transaction-count');
+    const loadingStateEl = document.getElementById('loading-state');
+    const emptyStateEl = document.getElementById('empty-state');
+    const transactionsListEl = document.getElementById('transactions-list');
+    
+    const formEl = document.getElementById('expense-form');
+    const titleEl = document.getElementById('title');
+    const amountEl = document.getElementById('amount');
+    const categoryEl = document.getElementById('category');
+    const expenseIdEl = document.getElementById('expense-id');
+    const formSubmitBtn = document.getElementById('form-submit-btn');
+    const formCancelBtn = document.getElementById('form-cancel-btn');
+    
+    const aiInputEl = document.getElementById('ai-input');
+    const aiSubmitBtn = document.getElementById('ai-submit-btn');
+    const aiLoadingIcon = document.getElementById('ai-loading');
+    
+    const aiImageUploadEl = document.getElementById('ai-image-upload');
+    const aiUploadBtn = document.getElementById('ai-upload-btn');
+    const aiImagePreviewContainer = document.getElementById('ai-image-preview-container');
+    const aiImagePreview = document.getElementById('ai-image-preview');
+    const aiImageRemoveBtn = document.getElementById('ai-image-remove-btn');
+    
+    const budgetSpentEl = document.getElementById('budget-spent');
+    const budgetLimitDisplayEl = document.getElementById('budget-limit-display');
+    const budgetProgressEl = document.getElementById('budget-progress');
+    const budgetWarningEl = document.getElementById('budget-warning');
+    const editLimitBtn = document.getElementById('edit-limit-btn');
+
+    // --- State ---
+    let totalBalance = 0;
+    let expenseLimit = parseFloat(localStorage.getItem('smart_expense_limit')) || null;
+
+    // --- Helper: Format Currency ---
+    const formatCurrency = (amount) => {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD'
+      }).format(amount);
+    };
+
+    // --- Helper: Highlight Form Fields ---
+    const highlightFields = () => {
+      [titleEl, amountEl, categoryEl].forEach(el => {
+        el.classList.remove('animate-highlight');
+        // Trigger reflow
+        void el.offsetWidth;
+        el.classList.add('animate-highlight');
+      });
+    };
+
+    // --- CRUD Operations ---
+
+    const updateBudgetOverview = () => {
+      budgetSpentEl.innerText = formatCurrency(totalBalance);
+      budgetLimitDisplayEl.innerText = expenseLimit ? formatCurrency(expenseLimit) : 'Not Set';
+      
+      if (expenseLimit) {
+        const percent = Math.min((totalBalance / expenseLimit) * 100, 100);
+        budgetProgressEl.style.width = `${percent}%`;
+        
+        if (totalBalance > expenseLimit) {
+          budgetProgressEl.classList.remove('bg-brand-500');
+          budgetProgressEl.classList.add('bg-red-500');
+          budgetWarningEl.classList.remove('hidden');
+          totalBalanceEl.classList.add('text-red-500');
+        } else {
+          budgetProgressEl.classList.add('bg-brand-500');
+          budgetProgressEl.classList.remove('bg-red-500');
+          budgetWarningEl.classList.add('hidden');
+          totalBalanceEl.classList.remove('text-red-500');
+        }
+      } else {
+        budgetProgressEl.style.width = '0%';
+        budgetProgressEl.classList.add('bg-brand-500');
+        budgetProgressEl.classList.remove('bg-red-500');
+        budgetWarningEl.classList.add('hidden');
+        totalBalanceEl.classList.remove('text-red-500');
+      }
+    };
+    
+    const renderTransactions = (transactions) => {
+      loadingStateEl.classList.add('hidden');
+      
+      if (transactions.length === 0) {
+        emptyStateEl.classList.remove('hidden');
+        emptyStateEl.classList.add('flex');
+        transactionsListEl.classList.add('hidden');
+        totalBalanceEl.innerText = formatCurrency(0);
+        transactionCountEl.innerText = '0 items';
+        updateBudgetOverview();
+        return;
+      }
+
+      emptyStateEl.classList.add('hidden');
+      emptyStateEl.classList.remove('flex');
+      transactionsListEl.classList.remove('hidden');
+      
+      transactionsListEl.innerHTML = '';
+      totalBalance = 0;
+
+      const getCategoryColor = (cat) => {
+        const colors = {
+          'Food': 'bg-orange-100 text-orange-700',
+          'Entertainment': 'bg-pink-100 text-pink-700',
+          'Utilities': 'bg-blue-100 text-blue-700',
+          'Gaming/Tech': 'bg-purple-100 text-purple-700',
+          'Other': 'bg-slate-100 text-slate-700'
+        };
+        return colors[cat] || colors['Other'];
+      };
+
+      const getCategoryIcon = (cat) => {
+        const icons = {
+          'Food': '🍔',
+          'Entertainment': '🎬',
+          'Utilities': '⚡',
+          'Gaming/Tech': '💻',
+          'Other': '📦'
+        };
+        return icons[cat] || '📦';
+      };
+
+      transactions.forEach(tx => {
+        totalBalance += tx.amount;
+        
+        const item = document.createElement('div');
+        item.className = 'group flex items-center justify-between p-4 bg-white border border-slate-100 rounded-xl hover:shadow-md hover:border-slate-200 transition-all';
+        
+        item.innerHTML = `
+          <div class="flex items-center gap-4">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center text-lg ${getCategoryColor(tx.category).split(' ')[0]} bg-opacity-50">
+              ${getCategoryIcon(tx.category)}
+            </div>
+            <div>
+              <h3 class="font-bold text-slate-800">${tx.title}</h3>
+              <span class="inline-block px-2 py-0.5 mt-1 text-xs font-medium rounded-md ${getCategoryColor(tx.category)}">${tx.category}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-4">
+            <span class="font-bold text-slate-900">${formatCurrency(tx.amount)}</span>
+            <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button class="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors edit-btn" data-id="${tx.id}">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </button>
+              <button class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors delete-btn" data-id="${tx.id}">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+        
+        transactionsListEl.appendChild(item);
+      });
+      totalBalanceEl.innerText = formatCurrency(totalBalance);
+      transactionCountEl.innerText = `${transactions.length} item${transactions.length !== 1 ? 's' : ''}`;
+      updateBudgetOverview();
+
+      // Attach Event Listeners
+      document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const id = e.currentTarget.getAttribute('data-id');
+          await deleteExpense(id);
+        });
+      });
+
+      document.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = e.currentTarget.getAttribute('data-id');
+          const tx = transactions.find(t => t.id === id);
+          if (tx) populateFormForEdit(tx);
+        });
+      });
+    };
+
+    const subscribeToExpenses = () => {
+      stateListeners.push(renderTransactions);
+      triggerListeners();
+    };
+
+    editLimitBtn.addEventListener('click', () => {
+      const current = expenseLimit ? expenseLimit.toString() : '';
+      const input = prompt('Enter your monthly budget limit ($):', current);
+      if (input !== null) {
+        const val = parseFloat(input);
+        if (!isNaN(val) && val > 0) {
+          expenseLimit = val;
+          localStorage.setItem('smart_expense_limit', val.toString());
+        } else if (input.trim() === '') {
+          expenseLimit = null;
+          localStorage.removeItem('smart_expense_limit');
+        } else {
+          alert('Please enter a valid positive number.');
+        }
+        triggerListeners(); 
+      }
+    });
+
+
+    const addExpense = async (expenseData) => {
+      const newExpense = {
+        id: Date.now().toString(),
+        ...expenseData,
+        createdAt: Date.now()
+      };
+      dataStore.push(newExpense);
+      saveData();
+    };
+
+    const updateExpenseRecord = async (id, expenseData) => {
+      const idx = dataStore.findIndex(d => d.id === id);
+      if (idx !== -1) {
+        dataStore[idx] = { ...dataStore[idx], ...expenseData };
+        saveData();
+      }
+    };
+
+    const deleteExpense = async (id) => {
+      if (confirm('Are you sure you want to delete this expense?')) {
+        dataStore = dataStore.filter(d => d.id !== id);
+        saveData();
+        
+        if (expenseIdEl.value === id) {
+          resetForm();
+        }
+      }
+    };
+
+    // --- Form Handling ---
+    
+    const populateFormForEdit = (tx) => {
+      expenseIdEl.value = tx.id;
+      titleEl.value = tx.title;
+      amountEl.value = tx.amount;
+      categoryEl.value = tx.category;
+      
+      formSubmitBtn.innerText = 'Update Expense';
+      formCancelBtn.classList.remove('hidden');
+      highlightFields();
+      titleEl.focus();
+    };
+
+    const resetForm = () => {
+      expenseIdEl.value = '';
+      formEl.reset();
+      formSubmitBtn.innerText = 'Add Expense';
+      formCancelBtn.classList.add('hidden');
+    };
+
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const title = titleEl.value.trim();
+      const amount = parseFloat(amountEl.value);
+      const category = categoryEl.value;
+      const id = expenseIdEl.value;
+
+      if (!title || isNaN(amount) || amount <= 0 || !category) {
+        alert("Please fill out all fields correctly.");
+        return;
+      }
+
+      const expenseData = { title, amount, category };
+
+      try {
+        if (id) {
+          await updateExpenseRecord(id, expenseData);
+        } else {
+          await addExpense(expenseData);
+        }
+        resetForm();
+      } catch (err) {
+        console.error("Error saving expense: ", err);
+        alert("Failed to save expense. See console for details.");
+      }
+    });
+
+    formCancelBtn.addEventListener('click', resetForm);
+
+    // --- AI Smart Add Integration ---
+    
+    let currentAiImageFile = null;
+
+    aiUploadBtn.addEventListener('click', () => {
+      aiImageUploadEl.click();
+    });
+
+    aiImageUploadEl.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        currentAiImageFile = file;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          if (file.type === 'application/pdf') {
+            // For PDFs, just show a generic icon since we can't preview it natively in an img tag
+            aiImagePreview.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23cbd5e1"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 1.5L18.5 9H13V3.5zM6 20V4h5v6h6v10H6z"/></svg>';
+          } else {
+            aiImagePreview.src = ev.target.result;
+          }
+          aiImagePreviewContainer.classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    aiImageRemoveBtn.addEventListener('click', () => {
+      currentAiImageFile = null;
+      aiImageUploadEl.value = '';
+      aiImagePreview.src = '';
+      aiImagePreviewContainer.classList.add('hidden');
+    });
+
+    const fileToGenerativePart = async (file) => {
+      const base64EncodedDataPromise = new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result.split(',')[1]);
+        reader.readAsDataURL(file);
+      });
+      return {
+        inlineData: { data: await base64EncodedDataPromise, mimeType: file.type },
+      };
+    };
+
+    aiSubmitBtn.addEventListener('click', async () => {
+      const queryText = aiInputEl.value.trim();
+      if (!queryText && !currentAiImageFile) return;
+
+      const apiKey = 'AIzaSyBgozX1iZlGt1ER2gGOCxlKexGfxnBoQA8';
+
+      // UI Loading state
+      aiSubmitBtn.disabled = true;
+      aiSubmitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+      aiLoadingIcon.classList.remove('hidden');
+      aiLoadingIcon.classList.add('animate-spin');
+
+      try {
+        const ai = new GoogleGenAI({ apiKey: apiKey });
+
+        const schema = {
+          type: "OBJECT",
+          properties: {
+            title: {
+              type: "STRING",
+              description: "The name of the item or service purchased"
+            },
+            amount: {
+              type: "NUMBER",
+              description: "The numerical value of the expense"
+            },
+            category: {
+              type: "STRING",
+              description: "The category of the expense",
+              enum: ["Food", "Entertainment", "Utilities", "Gaming/Tech", "Other"]
+            }
+          },
+          required: ["title", "amount", "category"]
+        };
+
+        const systemInstruction = `
+          You are an intelligent financial assistant. Extract expense details from user input or receipts.
+          Clean and capitalize names properly (e.g. 'mcdonalds' -> 'McDonald\\'s').
+          Strip out conversational noise or Markdown wrappers.
+          Return ONLY valid JSON matching the exact schema provided. Do not return any other text.
+        `;
+
+        let requestContents = queryText || "Extract the total amount, title, and category from this receipt.";
+        if (currentAiImageFile) {
+           const imagePart = await fileToGenerativePart(currentAiImageFile);
+           requestContents = [imagePart, requestContents];
+        }
+
+        const response = await ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: requestContents,
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: schema,
+            systemInstruction: systemInstruction,
+            temperature: 0.1
+          }
+        });
+
+        if (response && response.text) {
+          const rawText = response.text.replace(/```json/g, '').replace(/```/g, '').trim();
+          const parsed = JSON.parse(rawText);
+          
+          if (parsed.title) titleEl.value = parsed.title;
+          if (parsed.amount) amountEl.value = parsed.amount;
+          if (parsed.category) categoryEl.value = parsed.category;
+          
+          aiInputEl.value = '';
+          aiImageRemoveBtn.click();
+          highlightFields();
+        }
+
+      } catch (error) {
+        console.error("AI Parsing Error:", error);
+        alert("Failed to parse the expense: " + error.message);
+      } finally {
+        aiSubmitBtn.disabled = false;
+        aiSubmitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+        aiLoadingIcon.classList.add('hidden');
+        aiLoadingIcon.classList.remove('animate-spin');
+      }
+    });
+
+    // Initialize
+    subscribeToExpenses();
+
+  </script>
+</body>
+</html>
