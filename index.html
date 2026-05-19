@@ -698,16 +698,37 @@
           requestContents = [imagePart, requestContents];
         }
 
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: requestContents,
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: schema,
-            systemInstruction: systemInstruction,
-            temperature: 0.1
+        // Try models in order, fall back if 503/overloaded
+        const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+        let response = null;
+        let lastError = null;
+
+        for (const modelName of modelsToTry) {
+          try {
+            console.log(`Trying model: ${modelName}`);
+            response = await ai.models.generateContent({
+              model: modelName,
+              contents: requestContents,
+              config: {
+                responseMimeType: "application/json",
+                responseSchema: schema,
+                systemInstruction: systemInstruction,
+                temperature: 0.1
+              }
+            });
+            break; // Success — stop trying
+          } catch (modelErr) {
+            lastError = modelErr;
+            const is503 = modelErr.message && (modelErr.message.includes('503') || modelErr.message.includes('UNAVAILABLE') || modelErr.message.includes('high demand'));
+            if (is503) {
+              console.warn(`Model ${modelName} overloaded, trying next...`);
+              continue;
+            }
+            throw modelErr; // Non-503 error — rethrow immediately
           }
-        });
+        }
+
+        if (!response) throw lastError;
 
         if (response && response.text) {
           const rawText = response.text.replace(/```json/g, '').replace(/```/g, '').trim();
@@ -724,7 +745,12 @@
 
       } catch (error) {
         console.error("AI Parsing Error:", error);
-        alert("Failed to parse the expense: " + error.message);
+        const is503 = error.message && (error.message.includes('503') || error.message.includes('UNAVAILABLE') || error.message.includes('high demand'));
+        if (is503) {
+          alert("Google AI is currently overloaded. Please wait a moment and try again.");
+        } else {
+          alert("Failed to parse the expense: " + error.message);
+        }
       } finally {
         aiSubmitBtn.disabled = false;
         aiSubmitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
