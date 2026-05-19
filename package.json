@@ -11,6 +11,10 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@google/genai": "^2.4.0"
+    "@google/genai": "^2.4.0",
+    "@langchain/core": "^1.1.47",
+    "@langchain/google-genai": "^2.1.31",
+    "dotenv": "^17.4.2",
+    "langsmith": "^0.7.1"
   }
 }
