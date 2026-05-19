@@ -247,8 +247,8 @@
   </main>
 
   <script type="module">
-    // Import Gen AI SDK locally
-    import { GoogleGenAI } from '@google/genai';
+    // Import Gen AI SDK from CDN for browser compatibility
+    import { GoogleGenAI } from 'https://esm.run/@google/genai';
     
     // --- LOCAL STORAGE DATA PERSISTENCE ---
     const STORAGE_KEY = 'smart_expense_db';
