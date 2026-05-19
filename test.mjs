@@ -3,10 +3,10 @@ import fs from 'fs';
 
 async function main() {
     try {
-        const ai = new GoogleGenAI({ apiKey: 'AIzaSyBgozX1iZlGt1ER2gGOCxlKexGfxnBoQA8' });
-        
+        const ai = new GoogleGenAI({ apiKey: 'AIzaSyB5Ao1M3qAhuElEliEZWJe4iHwTkgrio0Y' });
+
         const base64Data = fs.readFileSync('C:\\Users\\prabh\\.gemini\\antigravity\\brain\\f1dda978-a43b-4f9f-a618-d5053ffa805f\\receipt_test_1779092481107.png').toString('base64');
-        
+
         const imagePart = {
             inlineData: { data: base64Data, mimeType: 'image/png' },
         };
@@ -28,7 +28,7 @@ async function main() {
                 }
             }
         });
-        
+
         console.log("Success:", response.text);
     } catch (e) {
         console.error("Failed:", e);
