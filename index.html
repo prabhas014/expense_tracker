@@ -5,7 +5,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Smart Expense Tracker</title>
-  <script defer src="/_vercel/insights/script.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -287,6 +286,9 @@
   <script type="module">
     // Import Gen AI SDK from CDN for browser compatibility
     import { GoogleGenAI } from 'https://esm.run/@google/genai';
+    // Vercel Analytics (vanilla JS equivalent of <Analytics /> in React)
+    import { inject } from 'https://esm.run/@vercel/analytics';
+    inject();
 
     // --- LOCAL STORAGE DATA PERSISTENCE ---
     const STORAGE_KEY = 'smart_expense_db';
