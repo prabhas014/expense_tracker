@@ -284,8 +284,6 @@
   </main>
 
   <script type="module">
-    // Import Gen AI SDK from CDN for browser compatibility
-    import { GoogleGenAI } from 'https://esm.run/@google/genai';
     // Vercel Analytics (vanilla JS equivalent of <Analytics /> in React)
     import { inject } from 'https://esm.run/@vercel/analytics';
     inject();
@@ -642,22 +640,9 @@
       aiImagePreviewContainer.classList.add('hidden');
     });
 
-    const fileToGenerativePart = async (file) => {
-      const base64EncodedDataPromise = new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result.split(',')[1]);
-        reader.readAsDataURL(file);
-      });
-      return {
-        inlineData: { data: await base64EncodedDataPromise, mimeType: file.type },
-      };
-    };
-
     aiSubmitBtn.addEventListener('click', async () => {
       const queryText = aiInputEl.value.trim();
       if (!queryText && !currentAiImageFile) return;
-
-      const apiKey = 'AIzaSyBm4jjtXlAtG7HNUz9kn03uqQXfxOGv6co';
 
       // UI Loading state
       aiSubmitBtn.disabled = true;
@@ -666,94 +651,37 @@
       aiLoadingIcon.classList.add('animate-spin');
 
       try {
-        const ai = new GoogleGenAI({ apiKey: apiKey });
-
-        const schema = {
-          type: "OBJECT",
-          properties: {
-            title: {
-              type: "STRING",
-              description: "The name of the item or service purchased"
-            },
-            amount: {
-              type: "NUMBER",
-              description: "The numerical value of the expense"
-            },
-            category: {
-              type: "STRING",
-              description: "The category of the expense",
-              enum: ["Food", "Entertainment", "Utilities", "Gaming/Tech", "Other"]
-            }
-          },
-          required: ["title", "amount", "category"]
-        };
-
-        const systemInstruction = `
-          You are an intelligent financial assistant. Extract expense details from user input or receipts.
-          Clean and capitalize names properly (e.g. 'mcdonalds' -> 'McDonald\\'s').
-          Strip out conversational noise or Markdown wrappers.
-          Return ONLY valid JSON matching the exact schema provided. Do not return any other text.
-        `;
-
-        let requestContents = queryText || "Extract the total amount, title, and category from this receipt.";
+        const formData = new FormData();
+        if (queryText) {
+          formData.append('text', queryText);
+        }
         if (currentAiImageFile) {
-          const imagePart = await fileToGenerativePart(currentAiImageFile);
-          requestContents = [imagePart, requestContents];
+          formData.append('image', currentAiImageFile);
         }
 
-        // Try models in order, fall back if 503/overloaded
-        const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-        let response = null;
-        let lastError = null;
+        const response = await fetch('http://localhost:3001/api/parse', {
+          method: 'POST',
+          body: formData
+        });
 
-        for (const modelName of modelsToTry) {
-          try {
-            console.log(`Trying model: ${modelName}`);
-            response = await ai.models.generateContent({
-              model: modelName,
-              contents: requestContents,
-              config: {
-                responseMimeType: "application/json",
-                responseSchema: schema,
-                systemInstruction: systemInstruction,
-                temperature: 0.1
-              }
-            });
-            break; // Success — stop trying
-          } catch (modelErr) {
-            lastError = modelErr;
-            const is503 = modelErr.message && (modelErr.message.includes('503') || modelErr.message.includes('UNAVAILABLE') || modelErr.message.includes('high demand'));
-            if (is503) {
-              console.warn(`Model ${modelName} overloaded, trying next...`);
-              continue;
-            }
-            throw modelErr; // Non-503 error — rethrow immediately
-          }
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'Server responded with an error');
         }
 
-        if (!response) throw lastError;
+        const parsed = await response.json();
 
-        if (response && response.text) {
-          const rawText = response.text.replace(/```json/g, '').replace(/```/g, '').trim();
-          const parsed = JSON.parse(rawText);
+        if (parsed.title) titleEl.value = parsed.title;
+        if (parsed.amount) amountEl.value = parsed.amount;
+        if (parsed.category) categoryEl.value = parsed.category;
 
-          if (parsed.title) titleEl.value = parsed.title;
-          if (parsed.amount) amountEl.value = parsed.amount;
-          if (parsed.category) categoryEl.value = parsed.category;
-
-          aiInputEl.value = '';
-          aiImageRemoveBtn.click();
-          highlightFields();
-        }
+        aiInputEl.value = '';
+        aiImageRemoveBtn.click();
+        highlightFields();
 
       } catch (error) {
         console.error("AI Parsing Error:", error);
-        const is503 = error.message && (error.message.includes('503') || error.message.includes('UNAVAILABLE') || error.message.includes('high demand'));
-        if (is503) {
-          alert("Google AI is currently overloaded. Please wait a moment and try again.");
-        } else {
-          alert("Failed to parse the expense: " + error.message);
-        }
+        alert("Failed to parse the expense: " + error.message);
       } finally {
         aiSubmitBtn.disabled = false;
         aiSubmitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
